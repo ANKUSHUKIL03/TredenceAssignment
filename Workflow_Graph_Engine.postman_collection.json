@@ -1,0 +1,283 @@
+{
+  "info": {
+    "name": "Workflow Graph Engine API",
+    "description": "Complete API collection for testing the Workflow Graph Engine backend",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8001",
+      "type": "string"
+    },
+    {
+      "key": "graph_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "run_id",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Health Check",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/",
+          "host": ["{{base_url}}"],
+          "path": ["api", ""]
+        },
+        "description": "Verify backend is running and responding"
+      },
+      "response": []
+    },
+    {
+      "name": "2. List Available Tools",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/tools",
+          "host": ["{{base_url}}"],
+          "path": ["api", "tools"]
+        },
+        "description": "Get all registered workflow tools"
+      },
+      "response": []
+    },
+    {
+      "name": "3. Create Code Review Graph",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "",
+              "pm.test(\"Graph created with ID\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.id).to.exist;",
+              "    pm.collectionVariables.set(\"graph_id\", jsonData.id);",
+              "    console.log(\"Graph ID saved: \" + jsonData.id);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Code Review Mini-Agent\",\n  \"description\": \"Analyzes code, detects issues, and suggests improvements\",\n  \"nodes\": [\n    {\n      \"name\": \"extract_functions\",\n      \"tool_name\": \"extract_functions\"\n    },\n    {\n      \"name\": \"check_complexity\",\n      \"tool_name\": \"check_complexity\"\n    },\n    {\n      \"name\": \"detect_issues\",\n      \"tool_name\": \"detect_issues\"\n    },\n    {\n      \"name\": \"suggest_improvements\",\n      \"tool_name\": \"suggest_improvements\"\n    },\n    {\n      \"name\": \"calculate_quality\",\n      \"tool_name\": \"calculate_quality_score\",\n      \"loop_condition\": \"not passed_quality_check and iteration < 3\",\n      \"max_iterations\": 3\n    }\n  ],\n  \"edges\": [\n    {\n      \"from_node\": \"extract_functions\",\n      \"to_node\": \"check_complexity\"\n    },\n    {\n      \"from_node\": \"check_complexity\",\n      \"to_node\": \"detect_issues\"\n    },\n    {\n      \"from_node\": \"detect_issues\",\n      \"to_node\": \"suggest_improvements\"\n    },\n    {\n      \"from_node\": \"suggest_improvements\",\n      \"to_node\": \"calculate_quality\"\n    },\n    {\n      \"from_node\": \"calculate_quality\",\n      \"to_node\": \"check_complexity\",\n      \"condition\": \"not passed_quality_check and iteration < 3\"\n    }\n  ],\n  \"entry_node\": \"extract_functions\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/graph/create",
+          "host": ["{{base_url}}"],
+          "path": ["api", "graph", "create"]
+        },
+        "description": "Create a complete code review workflow graph"
+      },
+      "response": []
+    },
+    {
+      "name": "4a. Run Graph - Good Code",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "",
+              "pm.test(\"Workflow completed\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.status).to.eql(\"completed\");",
+              "    pm.collectionVariables.set(\"run_id\", jsonData.run_id);",
+              "    console.log(\"Run ID saved: \" + jsonData.run_id);",
+              "    console.log(\"Quality Score: \" + jsonData.final_state.quality_score);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"graph_id\": \"{{graph_id}}\",\n  \"initial_state\": {\n    \"code\": \"def add_numbers(a, b):\\n    \\\"\\\"\\\"Add two numbers and return the result.\\\"\\\"\\\"\\n    return a + b\\n\\ndef multiply_numbers(x, y):\\n    \\\"\\\"\\\"Multiply two numbers and return the result.\\\"\\\"\\\"\\n    return x * y\\n\\ndef greet_user(name):\\n    \\\"\\\"\\\"Generate a greeting message.\\\"\\\"\\\"\\n    return f\\\"Hello, {name}!\\\"\"\n  }\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/graph/run",
+          "host": ["{{base_url}}"],
+          "path": ["api", "graph", "run"]
+        },
+        "description": "Run workflow with high-quality code (should score 100/100)"
+      },
+      "response": []
+    },
+    {
+      "name": "4b. Run Graph - Poor Code",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "",
+              "pm.test(\"Workflow completed\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.status).to.eql(\"completed\");",
+              "    pm.collectionVariables.set(\"run_id\", jsonData.run_id);",
+              "    console.log(\"Run ID saved: \" + jsonData.run_id);",
+              "    console.log(\"Quality Score: \" + jsonData.final_state.quality_score);",
+              "    console.log(\"Issues Found: \" + jsonData.final_state.issue_count);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"graph_id\": \"{{graph_id}}\",\n  \"initial_state\": {\n    \"code\": \"def process_data(data):\\n    result = []\\n    for item in data:\\n        if item > 0:\\n            if item % 2 == 0:\\n                if item < 100:\\n                    result.append(item * 2)\\n                else:\\n                    result.append(item)\\n    return result\\n\\ndef calculate(x, y, z):\\n    try:\\n        if x > 0:\\n            if y > 0:\\n                return x + y + z\\n        return 0\\n    except:\\n        return -1\\n\\ndef helper(val):\\n    global counter\\n    counter += 1\\n    return val * 2\"\n  }\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/graph/run",
+          "host": ["{{base_url}}"],
+          "path": ["api", "graph", "run"]
+        },
+        "description": "Run workflow with poor-quality code (should loop and suggest improvements)"
+      },
+      "response": []
+    },
+    {
+      "name": "4c. Run Graph - Simple Test",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "",
+              "pm.test(\"Workflow completed\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.status).to.eql(\"completed\");",
+              "    pm.collectionVariables.set(\"run_id\", jsonData.run_id);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"graph_id\": \"{{graph_id}}\",\n  \"initial_state\": {\n    \"code\": \"def test():\\n    return 42\"\n  }\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/graph/run",
+          "host": ["{{base_url}}"],
+          "path": ["api", "graph", "run"]
+        },
+        "description": "Run workflow with minimal test code"
+      },
+      "response": []
+    },
+    {
+      "name": "5. Get Run State",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/graph/state/{{run_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "graph", "state", "{{run_id}}"]
+        },
+        "description": "Retrieve the complete state of a workflow run"
+      },
+      "response": []
+    },
+    {
+      "name": "6. Create Simple Graph",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "",
+              "pm.test(\"Graph created\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    pm.collectionVariables.set(\"graph_id\", jsonData.id);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Simple Code Analyzer\",\n  \"description\": \"Extract functions and check complexity\",\n  \"nodes\": [\n    {\n      \"name\": \"extract\",\n      \"tool_name\": \"extract_functions\"\n    },\n    {\n      \"name\": \"analyze\",\n      \"tool_name\": \"check_complexity\"\n    }\n  ],\n  \"edges\": [\n    {\n      \"from_node\": \"extract\",\n      \"to_node\": \"analyze\"\n    }\n  ],\n  \"entry_node\": \"extract\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/graph/create",
+          "host": ["{{base_url}}"],
+          "path": ["api", "graph", "create"]
+        },
+        "description": "Create a simple 2-step workflow for quick testing"
+      },
+      "response": []
+    }
+  ]
+}
